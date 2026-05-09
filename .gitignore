@@ -1,0 +1,43 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Build output
+dist/
+build/
+
+# Environment variables
+.env
+.env.local
+.env.*.local
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+logs/
+
+# Prisma
+server/prisma/migrations/**/migration_lock.toml
+
+# Docker
+postgres_data/
+redis_data/
+
+# Upload files
+uploads/
+
+# Coverage
+coverage/
+
+# Temp
+*.tmp
+*.bak

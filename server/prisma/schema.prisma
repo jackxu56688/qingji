@@ -1,0 +1,170 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ==================== 用户表 ====================
+model User {
+  id             String    @id @default(uuid())
+  phone          String?   @unique
+  passwordHash   String?   @map("password_hash")
+  nickname       String?   @db.VarChar(50)
+  avatar         String?   @db.VarChar(500)
+  wechatOpenid   String?   @unique @map("wechat_openid")
+  wechatUnionid  String?   @map("wechat_unionid")
+  status         UserStatus @default(ACTIVE)
+  lastLoginAt    DateTime? @map("last_login_at")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+
+  transactions   Transaction[]
+  categories     Category[]
+  accounts       Account[]
+  tags           Tag[]
+  budgets        Budget[]
+
+  @@map("users")
+}
+
+enum UserStatus {
+  ACTIVE
+  DISABLED
+}
+
+// ==================== 分类表 ====================
+model Category {
+  id          String       @id @default(uuid())
+  userId      String?      @map("user_id")
+  name        String       @db.VarChar(50)
+  type        CategoryType
+  icon        String       @default("other") @db.VarChar(50)
+  color       String       @default("#4A90D9") @db.VarChar(7)
+  sortOrder   Int          @default(0) @map("sort_order")
+  isSystem    Boolean      @default(false) @map("is_system")
+  isArchived  Boolean      @default(false) @map("is_archived")
+  createdAt   DateTime     @default(now()) @map("created_at")
+
+  user        User?        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  transactions Transaction[]
+  budgets     Budget[]
+
+  @@unique([userId, name])
+  @@map("categories")
+}
+
+enum CategoryType {
+  INCOME
+  EXPENSE
+}
+
+// ==================== 账户表 ====================
+model Account {
+  id          String       @id @default(uuid())
+  userId      String       @map("user_id")
+  name        String       @db.VarChar(50)
+  type        AccountType
+  icon        String       @default("cash") @db.VarChar(50)
+  balance     Decimal      @default(0) @db.Decimal(15, 2)
+  currency    String       @default("CNY") @db.VarChar(3)
+  isDefault   Boolean      @default(false) @map("is_default")
+  sortOrder   Int          @default(0) @map("sort_order")
+  createdAt   DateTime     @default(now()) @map("created_at")
+  updatedAt   DateTime     @updatedAt @map("updated_at")
+
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  transactions Transaction[]
+
+  @@map("accounts")
+}
+
+enum AccountType {
+  CASH
+  WECHAT
+  ALIPAY
+  BANK_CARD
+  CREDIT_CARD
+  OTHER
+}
+
+// ==================== 账单表 ====================
+model Transaction {
+  id            String           @id @default(uuid())
+  userId        String           @map("user_id")
+  type          TransactionType
+  amount        Decimal          @db.Decimal(15, 2)
+  categoryId    String           @map("category_id")
+  accountId     String           @map("account_id")
+  note          String?          @db.VarChar(500)
+  date          DateTime         @db.Date
+  isRecurring   Boolean          @default(false) @map("is_recurring")
+  recurringRule Json?            @map("recurring_rule")
+  isDeleted     Boolean          @default(false) @map("is_deleted")
+  createdAt     DateTime         @default(now()) @map("created_at")
+  updatedAt     DateTime         @updatedAt @map("updated_at")
+
+  user          User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  category      Category         @relation(fields: [categoryId], references: [id])
+  account       Account          @relation(fields: [accountId], references: [id])
+  tags          TransactionTag[]
+
+  @@index([userId, date(sort: Desc)], map: "idx_transactions_user_date")
+  @@index([userId, categoryId], map: "idx_transactions_user_category")
+  @@index([userId, accountId], map: "idx_transactions_user_account")
+  @@map("transactions")
+}
+
+enum TransactionType {
+  INCOME
+  EXPENSE
+}
+
+// ==================== 标签表 ====================
+model Tag {
+  id          String           @id @default(uuid())
+  userId      String           @map("user_id")
+  name        String           @db.VarChar(30)
+  color       String           @default("#4A90D9") @db.VarChar(7)
+  createdAt   DateTime         @default(now()) @map("created_at")
+
+  user        User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  transactions TransactionTag[]
+
+  @@unique([userId, name])
+  @@map("tags")
+}
+
+// ==================== 账单标签关联表 ====================
+model TransactionTag {
+  transactionId String       @map("transaction_id")
+  tagId         String       @map("tag_id")
+
+  transaction   Transaction  @relation(fields: [transactionId], references: [id], onDelete: Cascade)
+  tag           Tag          @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([transactionId, tagId])
+  @@map("transaction_tags")
+}
+
+// ==================== 预算表 ====================
+model Budget {
+  id          String    @id @default(uuid())
+  userId      String    @map("user_id")
+  categoryId  String?   @map("category_id")
+  amount      Decimal   @db.Decimal(15, 2)
+  month       String    @db.VarChar(7) // YYYY-MM
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  category    Category? @relation(fields: [categoryId], references: [id])
+
+  @@unique([userId, categoryId, month])
+  @@map("budgets")
+}
